@@ -81,6 +81,7 @@ export function LoginForm() {
                                         className="w-full"
                                         type="button"
                                         disabled={isPending}>
+                                            <Image src="/logos/github.svg" alt="Github"/>
                                         Continue with Github
                                     </Button>
                                     <Button
@@ -88,6 +89,7 @@ export function LoginForm() {
                                         className="w-full"
                                         type="button"
                                         disabled={isPending}>
+                                            <Image src="/logos/google.svg" alt="Google"/>
                                         Continue with Google
                                     </Button>
                                 </div>
