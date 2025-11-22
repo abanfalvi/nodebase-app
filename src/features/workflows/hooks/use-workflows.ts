@@ -2,12 +2,14 @@ import { useTRPC } from "@/trpc/client"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useWorkflowsParams } from "./use-workflows-params";
 
 export const useSuspenseWorkflows = () => {
     const trpc = useTRPC();
+    const [params] = useWorkflowsParams();
 
     // Fetching all the workflows using Suspense -> hence need to be wrapped in a proper HydrationBoundary
-    return useSuspenseQuery(trpc.workflows.getMany.queryOptions());
+    return useSuspenseQuery(trpc.workflows.getMany.queryOptions(params));
 };
 
 // Hook to create a new workflow
@@ -19,7 +21,7 @@ export const useCreateWorkflow = () => {
         onSuccess: (data) => {
             toast.success(`Workflow "${data.name}" created`);
             queryClient.invalidateQueries(
-                trpc.workflows.getMany.queryOptions(), // so the new query is loaded immediately
+                trpc.workflows.getMany.queryOptions({}), // so the new query is loaded immediately and we are validating for all of them
             );
         },
         onError: (error) => {
