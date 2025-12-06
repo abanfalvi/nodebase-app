@@ -2,6 +2,7 @@ import type { NodeExecutor } from "@/features/executions/types";
 import { NonRetriableError } from "inngest";
 import ky, {type Options as KyOptions} from "ky";
 import Handlebars from "handlebars";
+import { httpRequestChannel } from "@/inngest/channels/http-request";
 
 Handlebars.registerHelper("json", (context) => {
     const jsonString = JSON.stringify(context, null, 2);
@@ -22,19 +23,46 @@ export const HttpRequestExecutor: NodeExecutor<HttpRequestData> = async({
     nodeId,
     context, // previous node data
     step,
+    publish,
 }) => {
+    await publish(
+        httpRequestChannel().status({
+            nodeId,
+            status: "loading",
+        }),
+    );
+
     if (!data.endpoint) {
+        await publish(
+            httpRequestChannel().status({
+                nodeId,
+                status: "error",
+            }),
+        );
         throw new NonRetriableError("HTTP Request node: No endpoint configured");
     }
 
     if (!data.variableName) {
+        await publish(
+            httpRequestChannel().status({
+                nodeId,
+                status: "error",
+            }),
+        );
         throw new NonRetriableError("HTTP Request node: Variable name not configured");
     }
 
     if (!data.method) {
+        await publish(
+            httpRequestChannel().status({
+                nodeId,
+                status: "error",
+            }),
+        );
         throw new NonRetriableError("HTTP Request node: Method not configured");
     }
 
+    try {
     const result = await step.run("http-request", async () => {
         const endpoint = Handlebars.compile(data.endpoint)(context); // reads the endpoint, then using the context to populate it
         const method = data.method;
@@ -70,7 +98,21 @@ export const HttpRequestExecutor: NodeExecutor<HttpRequestData> = async({
         };
 
     });
-    // const result = await step.run("http-request", async() => context);
+    await publish(
+            httpRequestChannel().status({
+                nodeId,
+                status: "success",
+            }),
+        );
 
     return result;
-}
+    } catch (error) {
+        await publish(
+            httpRequestChannel().status({
+                nodeId,
+                status: "error",
+            }),
+        );
+        throw error;
+    }
+};
