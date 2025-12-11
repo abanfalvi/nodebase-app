@@ -4,6 +4,7 @@ import {generateText} from "ai";
 import Handlebars from "handlebars";
 import { OpenAiChannel } from "@/inngest/channels/openai";
 import { createOpenAI } from "@ai-sdk/openai";
+import prisma from "@/lib/db";
 
 Handlebars.registerHelper("json", (context) => {
     const jsonString = JSON.stringify(context, null, 2);
@@ -14,6 +15,7 @@ Handlebars.registerHelper("json", (context) => {
 
 type OpenAiData = {
     variableName?: string;
+    credentailId?: string;
     systemPrompt?: string;
     userPrompt?: string;
 };
@@ -42,6 +44,16 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async({
         throw new NonRetriableError("OpenAI node: Variable name is missing")
     }
 
+    if (!data.credentailId) {
+        await publish(
+            OpenAiChannel().status({
+                nodeId,
+                status: "error"
+            })
+        );
+        throw new NonRetriableError("OpenAI node: Credential is missing")
+    }
+
     if (!data.userPrompt) {
         await publish(
             OpenAiChannel().status({
@@ -57,10 +69,20 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async({
         : "You are a helpful assistant."
     const userPrompt = Handlebars.compile(data.userPrompt)(context);
 
-    const credentialValue = process.env.OPENAI_API_KEY;
+    const credential = await step.run("get-credential", () => {
+        return prisma.credential.findUnique({
+            where: {
+                id: data.credentailId,
+            },
+        });
+    });
+
+    if (!credential) {
+        throw new NonRetriableError("OpenAI node: Credential not found")
+    }
 
     const openai = createOpenAI({
-        apiKey: credentialValue,
+        apiKey: credential.value,
     });
 
     try {
