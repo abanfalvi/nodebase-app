@@ -23,6 +23,7 @@ type OpenAiData = {
 export const openAiExecutor: NodeExecutor<OpenAiData> = async({
     data,
     nodeId,
+    userId,
     context, // previous node data
     step,
     publish,
@@ -73,11 +74,19 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async({
         return prisma.credential.findUnique({
             where: {
                 id: data.credentailId,
+                userId,
             },
         });
     });
 
     if (!credential) {
+        await publish(
+            OpenAiChannel().status({
+                nodeId,
+                status: "error"
+            })
+        );
+        
         throw new NonRetriableError("OpenAI node: Credential not found")
     }
 
